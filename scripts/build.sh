@@ -63,7 +63,9 @@ if xcrun --find appintentsmetadataprocessor >/dev/null 2>&1; then
     --deployment-target 14.0 --target-triple arm64-apple-macosx14.0 \
     --sdk-root "$(xcrun --show-sdk-path)" --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
     --binary-file "$APP/Contents/MacOS/Veylit" --output "$APP/Contents/Resources" \
-    --source-files "$ROOT"/src/*.swift
+    --xcode-version "$(xcodebuild -version 2>/dev/null | awk '/Build version/ {print $3}')" \
+    --source-files "$ROOT"/src/*.swift \
+    || echo "Skipped: Shortcuts won't list the app's actions by themselves. Everything else works."
 else
   echo "Native App Intents discovery requires full Xcode. veylitniyi:// Shortcuts actions remain available."
 fi
