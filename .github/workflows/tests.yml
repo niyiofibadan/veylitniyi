@@ -25,8 +25,13 @@ jobs:
         run: ./scripts/test.sh
 
   # The app itself, to download from the run's page.
+  # Tried on both kinds of Mac, because GitHub sometimes has none of one kind free. Each builds for both.
   build:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +41,7 @@ jobs:
         run: ./scripts/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: VeylitNiyi
+          name: VeylitNiyi-${{ matrix.os }}
           path: VeylitNiyi.dmg
           if-no-files-found: error
       - name: Open it and take pictures
@@ -45,5 +50,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.os }}
           path: ${{ runner.temp }}/shots
