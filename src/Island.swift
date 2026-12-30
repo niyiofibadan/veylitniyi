@@ -509,7 +509,7 @@ final class IslandController {
         fade(to: 1)
     }
 
-    // MARK: debug snapshots (developer builds: `defaults write app.veylit.mac debugURLs -bool YES`)
+    // MARK: debug snapshots (developer builds: `defaults write app.veylitniyi.mac debugURLs -bool YES`)
 
     var debugState: String { "still=\(still?.holds(panel) ?? false) fullscreen=\(fullscreen) hidden=\(hiddenForFullscreen) spans=\(spansFullscreen) here=\(panel.isOnActiveSpace) alpha=\(panel.alphaValue) inside=\(inside) playing=\(MediaModel.shared.playing) elapsed=\(String(format: "%.1f", MediaModel.shared.elapsed()))" }
 

@@ -39,3 +39,11 @@ jobs:
           name: VeylitNiyi
           path: VeylitNiyi.dmg
           if-no-files-found: error
+      - name: Open it and take pictures
+        timeout-minutes: 5
+        run: ./scripts/shots.sh "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/shots

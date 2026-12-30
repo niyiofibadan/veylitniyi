@@ -252,8 +252,8 @@ final class HotKeys {
 }
 
 // MARK: - Developer helpers
-// Enable with: defaults write app.veylit.mac debugURLs -bool YES
-// Then e.g.  open "veylit://debug/demo"   or   open "veylit://debug/snapshot?path=/tmp/island.png&mode=expanded&tab=media"
+// Enable with: defaults write app.veylitniyi.mac debugURLs -bool YES
+// Then e.g.  open "veylitniyi://debug/demo"   or   open "veylitniyi://debug/snapshot?path=/tmp/island.png&mode=expanded&tab=media"
 
 @MainActor
 enum Debug {
@@ -286,6 +286,16 @@ enum Debug {
             LiveCenter.shared.upsertActivity(LiveActivity(id: "demo", app: q("app") ?? "Uber", symbol: q("symbol") ?? "car.fill",
                                                           title: q("title") ?? "Tunde is arriving", detail: q("detail") ?? "Toyota Corolla · 4 min away",
                                                           progress: q("progress").flatMap(Double.init), source: .iphone))
+        case "/agents":
+            // Three made-up sessions, and with ask=1 a question from one of them.
+            func say(_ id: String, _ name: String, _ more: [String: Any]) {
+                let j = ["hook_event_name": name, "session_id": id, "cwd": "/Users/me/\(id)"].merging(more) { $1 }
+                if let d = try? JSONSerialization.data(withJSONObject: j), let e = AgentEvent(d) { AgentHub.shared.heard(e, AgentReply(-1)) }
+            }
+            say("website", "UserPromptSubmit", ["prompt": "Fix the checkout button on phones"])
+            say("reports", "UserPromptSubmit", ["prompt": "Weekly numbers"]); say("reports", "Stop", ["last_assistant_message": "The report is ready."])
+            if q("ask") == "1" { say("shop-api", "UserPromptSubmit", ["prompt": "Update packages"]); say("shop-api", "PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": "npm install stripe@latest && npm test", "description": "Update Stripe and run the tests"]]) }
+            if let draft = q("draft") { AgentHub.shared.draft = draft; AgentHub.shared.add(ClipItem(kind: .link, text: "https://example.com/brief")); AgentHub.shared.add(ClipItem(kind: .text, text: "Notes from Tuesday's call")) }
         case "/endactivity": LiveCenter.shared.endActivity("demo")
         case "/device":
             let d = BTDevice(id: "demo", name: q("name") ?? "Eric's AirPods Pro", kind: .airpodsPro, connected: true, single: nil, left: 82, right: 76, caseLevel: 54)

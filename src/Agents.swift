@@ -121,7 +121,7 @@ final class AgentHub {
         withAnimation(Motion.pick(Motion.morph)) { news = board.apply(e, waiting: requests.contains { $0.session == e.session }) }
         if e.name == "PermissionRequest" {
             // A question in words can only be answered in its own window.
-            if e.isQuestion || !P.agentApprovals { reply.send() } else { ask(e, reply) }
+            if e.isQuestion || !P.agentApprovals || !P.aiTab { reply.send() } else { ask(e, reply) }
         }
         switch news {
         case .needsYou(let s): announce(s)
