@@ -19,11 +19,11 @@ func runTests() {
     check(["arm64", "x86_64"].contains(payload["architecture"] ?? ""), "architecture value")
     check(s["isTestMode"] as? Bool == true, "test mode flag")
     check(JSONSerialization.isValidJSONObject([s]), "body is valid JSON")
-    check(!Stats.appID.isEmpty, "app ID is set")
-    P.set(false, "shareAnonymousStats")
-    check(!Stats.enabled, "the off switch stops sending")
+    check(!Stats.enabled, "this version never sends it")
+    P.set(true, "shareAnonymousStats")
+    check(!Stats.enabled, "not even when switched on")
     P.defaults.removeObject(forKey: "shareAnonymousStats")
-    print("PASS: anonymous count sends a hashed ID and version numbers only; off switch works")
+    print("PASS: the anonymous count is off")
     exit(0)
 }
 

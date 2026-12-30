@@ -40,7 +40,12 @@ final class PetActor {
         case gone
     }
 
+    /// What the agents are up to, which shows in how it behaves.
+    enum Mood { case calm, working, waiting }
+
     let kind: PetKind
+    private(set) var mood = Mood.calm
+    private var party = false
     var world = World()
     private(set) var pose = PetPose()
     private(set) var x = 20.0
@@ -104,6 +109,21 @@ final class PetActor {
     func hold() { settle(); base = PetPose(); if kind != .parrot, kind != .penguin { base.sit = 1 }; pose = base; turn = 1; facing = 1; pause = .infinity }
     /// Shows off as soon as it can: it was just chosen.
     func greet() { nextWalk = clock + 1.2 }
+
+    /// Busy while agents work. Sits up and looks at you when one is waiting.
+    func feel(_ new: Mood) {
+        guard new != mood else { return }
+        mood = new
+        if new == .working { nextWalk = min(nextWalk, clock + 4) }
+        interrupt()
+    }
+    /// An agent finished.
+    func celebrate() { party = true; interrupt() }
+    /// Drops what it was about to do, unless it's asleep, on its way under the camera or told to keep still.
+    private func interrupt() {
+        guard !floorDown, !visiting, !asleep, pause.isFinite else { return }
+        steps = []; step = nil; pause = 0
+    }
 
     // MARK: time
 
@@ -249,10 +269,21 @@ final class PetActor {
                         if kind == .penguin || kind == .parrot { p.lie = 0; p.drop = 1.4; p.look = -0.45; p.squash = 0.06 }
                     }, .rest(4)]
         }
+        if party { party = false; return [.base { _ in }, .act(3.2, dance), .rest(0.8)] }
+        if mood == .waiting {
+            // On the left, clear of the number on the right.
+            if world.walks, x > homes.0 + 4 {
+                let way = crossing(from: x, to: homes.0)
+                return [.base { _ in }] + (world.gap == nil ? way : [.floor(true)] + way + [.floor(false)]) + [.face(1), .rest(0.2)]
+            }
+            return [.base { [kind] p in p.ears = 0.5; if kind != .parrot, kind != .penguin { p.sit = 1 } }, .face(1),
+                    .act(1.6) { p, t, s in let h = A.hold(t); p.look = 0.42 * h; p.ears = 0.8; p.tail = 0.5 * h; p.wag = sin(s * 12) * 0.6 * h; p.squash = -0.04 * h }, .rest(random(1.8...3.2)), blink]
+        }
+        let busy = mood == .working
         // About to leave: wait for that, rather than starting something else.
         if world.walks, nextWalk > clock, nextWalk - clock < 1.3 { return [.rest(nextWalk - clock + 0.02)] }
         if world.walks, clock >= nextWalk {
-            nextWalk = clock + (lively ? random(3...6) : world.gap == nil ? random(14...34) : random(40...85))
+            nextWalk = clock + (lively ? random(3...6) : busy ? (world.gap == nil ? random(7...14) : random(20...36)) : world.gap == nil ? random(14...34) : random(40...85))
             if world.gap != nil {
                 let to = onLeft ? homes.1 : homes.0
                 return [.base { _ in }, .floor(true)] + crossing(from: x, to: to) + [.floor(false), .face(to > world.width / 2 ? -1 : 1), .rest(1.5)]
@@ -263,11 +294,11 @@ final class PetActor {
                 return [.base { _ in }] + crossing(from: x, to: to) + [.rest(1)]
             }
         }
-        if !lively, !chance(0.45) { return [.rest(random(2.5...5.5)), blink] + (chance(0.3) ? [.rest(0.12), blink] : []) }
+        if !lively, !chance(busy ? 0.75 : 0.45) { return [.rest(random(2.5...5.5)), blink] + (chance(0.3) ? [.rest(0.12), blink] : []) }
         let tricks = self.tricks(); var i = Int(random(0...0.999) * Double(tricks.count))
         if i == lastTrick { i = (i + 1) % tricks.count }
         lastTrick = i
-        return tricks[i] + [.rest(lively ? random(0.4...1.1) : random(2...6))]
+        return tricks[i] + [.rest(lively ? random(0.4...1.1) : busy ? random(1...3) : random(2...6))]
     }
 
     private func waking() -> [Step] {
@@ -502,7 +533,11 @@ final class PetStage {
     private var clock: Bool { !IslandModel.shared.geometry.hasNotch && P.idleClock }
     /// Something sits in the middle, so the pet lives beside it.
     var needsWings: Bool { kind != nil && (IslandModel.shared.geometry.hasNotch || clock) }
-    var home: Bool { kind != nil && IslandModel.shared.compactKind == .idle }
+    var home: Bool {
+        guard kind != nil else { return false }
+        let now = IslandModel.shared.compactKind
+        return now == .idle || (now == .agent && P.petAgents)
+    }
     var onStage: Bool { kind != nil && (home || (visiting && Self.company.contains(IslandModel.shared.compactKind))) }
 
     func choose(_ new: PetKind?) {
@@ -517,8 +552,12 @@ final class PetStage {
         if let actor, actor.kind == kind { return actor }
         let a = PetActor(kind)
         a.away = { !DebugFlags.awake && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > 180 }
+        a.feel(AgentHub.shared.mood)
         actor = a; return a
     }
+
+    func feel(_ mood: PetActor.Mood) { guard kind != nil, let a = current, a.mood != mood else { return }; a.feel(mood); canvas?.wake() }
+    func celebrate() { guard P.petAgents, home else { return }; current?.celebrate(); canvas?.wake() }
 
     func world(_ size: CGSize) -> (PetActor.World, scale: Double) {
         let m = IslandModel.shared, room = m.restHeight

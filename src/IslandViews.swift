@@ -147,6 +147,8 @@ struct CompactContent: View {
                 .symbolEffect(.pulse, options: .repeating)
         case .drop:
             DropCompactLeading().transition(pop)
+        case .agent:
+            if !PetStage.shared.home { AgentCompactLeading().transition(pop) }      // the pet's place
         case .meeting:
             Image(systemName: "calendar").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(CalendarModel.shared.color).transition(pop)
         case .task:
@@ -196,6 +198,10 @@ struct CompactContent: View {
             }
         case .drop:
             DropCompactTrailing().transition(pop)
+        case .agent:
+            let hub = AgentHub.shared
+            Text("\(hub.needing > 0 ? hub.needing : hub.working)").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(hub.needing > 0 ? Ink.alarm : Ink.ai).contentTransition(.numericText())
         case .meeting:
             Text(CalendarModel.shared.minutesAway.map { $0 == 0 ? "Now" : "\($0)m" } ?? "").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(Ink.secondary).contentTransition(.numericText(countsDown: true))
@@ -304,6 +310,9 @@ private struct NoticeRow: View {
                 Text(notice.detail).font(.system(size: 12)).foregroundStyle(Ink.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
+            if notice.kind == "agent", P.aiTab {
+                Button("Review") { IslandController.shared?.open(.ai) }.buttonStyle(ChipButtonStyle(tinted: Ink.alarm))
+            }
             if notice.kind == "alarm" {
                 Button("Stop") { LiveCenter.shared.stopAlarm() }.buttonStyle(ChipButtonStyle(prominent: true, tint: Ink.alarm))
             }
@@ -388,7 +397,7 @@ struct ExpandedContent: View {
                 IslandHeader().frame(height: 36).zIndex(1)
             }
             ZStack {
-                if model.dropTargeted && P.drop {
+                if model.dropTargeted && DragZone.offered.count > 1 {
                     DragTargets().transition(.materialize)
                 } else {
                 card(model.tab)
@@ -409,10 +418,11 @@ struct ExpandedContent: View {
     }
 
     @ViewBuilder private func card(_ tab: IslandTab) -> some View {
-        if Activities.shared.privacy && [.today, .recent, .spaces, .clips].contains(tab) {
+        if Activities.shared.privacy && [.ai, .today, .recent, .spaces, .clips].contains(tab) {
             PrivateCard()
         } else {
             switch tab {
+            case .ai: AICard()
             case .media: MediaCard()
             case .today: TodayCard()
             case .focus: FocusCard()
@@ -520,6 +530,7 @@ private struct TabPill: View {
     private var badge: Bool {
         guard !selected else { return false }
         switch tab {
+        case .ai: return AgentHub.shared.needing > 0
         case .focus: return Activities.shared.hasTimer
         case .shelf: return !Activities.shared.files.isEmpty
         case .today: return LiveCenter.shared.alarmRinging || !LiveCenter.shared.activities.isEmpty || LiveCenter.shared.alarmDate != nil
@@ -529,6 +540,7 @@ private struct TabPill: View {
     }
     private var badgeColor: Color {
         switch tab {
+        case .ai: return Ink.alarm
         case .today: return LiveCenter.shared.alarmRinging ? Ink.alarm : Ink.focus
         case .media: return MediaModel.shared.accent
         default: return Ink.focus

@@ -13,11 +13,11 @@ enum DroppedFiles {
     /// What the island says yes to.
     static let types: [UTType] = [.fileURL, .image]
 
-    enum Place: String { case shelf = "Shelf", drop = "Drop files" }
+    enum Place: String { case shelf = "Shelf", drop = "Drop files", ask = "Prompt files" }
     static func folder(_ place: Place) -> URL { P.support(place.rawValue) }
 
     static func isOurs(_ url: URL) -> Bool {
-        [Place.shelf, .drop].contains { url.path.hasPrefix(folder($0).path + "/") }
+        [Place.shelf, .drop, .ask].contains { url.path.hasPrefix(folder($0).path + "/") }
     }
 
     /// In a folder macOS or an app cleans up on its own.

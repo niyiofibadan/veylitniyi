@@ -23,13 +23,18 @@ struct LiveNotice: Identifiable, Equatable {
         case "notification": return "app.badge.fill"
         case "clipboard": return "doc.on.clipboard.fill"
         case "undo": return "clock.arrow.circlepath"
+        case "agent": return "hand.raised.fill"
+        case "agentDone": return "checkmark.circle.fill"
+        case "ai": return "sparkles"
         default: return "bell.fill"
         }
     }
     @MainActor var tint: Color {
         switch kind {
         case "alarm": return Ink.alarm
-        case "focus": return Ink.focus
+        case "focus", "agentDone": return Ink.focus
+        case "agent": return Ink.alarm
+        case "ai": return Ink.ai
         case "battery": return .red
         case "calendar": return CalendarModel.shared.color
         default: return .white
@@ -58,7 +63,7 @@ final class LiveCenter: NSObject, UNUserNotificationCenterDelegate {
         P.set(mutedApps.sorted(), "mutedBannerApps")
     }
     /// Ongoing activities: iPhone Live Activities macOS shows in the menu bar,
-    /// and ones pushed by Shortcuts automations (veylit://activity).
+    /// and ones pushed by Shortcuts automations (veylitniyi://activity).
     var activities: [LiveActivity] = []
 
     @ObservationIgnored private var visibleWork: DispatchWorkItem?
@@ -73,7 +78,7 @@ final class LiveCenter: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored private var lastPermissionRefresh = Date.distantPast
 
     private var center: UNUserNotificationCenter? {
-        Bundle.main.bundleIdentifier == "app.veylit.mac" ? UNUserNotificationCenter.current() : nil
+        Bundle.main.bundleIdentifier == P.appID ? UNUserNotificationCenter.current() : nil
     }
 
     func start() {
@@ -104,7 +109,7 @@ final class LiveCenter: NSObject, UNUserNotificationCenterDelegate {
         withAnimation(Motion.pick(Motion.morph)) { activities.removeAll { $0.id == id } }
     }
 
-    /// veylit://activity?id=…&app=…&title=…&detail=…&progress=0.4&symbol=car.fill (and &end=1 to finish)
+    /// veylitniyi://activity?id=…&app=…&title=…&detail=…&progress=0.4&symbol=car.fill (and &end=1 to finish)
     func receiveActivity(_ url: URL) {
         guard P.bool("allowLocalAlerts", false),
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return }
@@ -151,7 +156,7 @@ final class LiveCenter: NSObject, UNUserNotificationCenterDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + (kind == "alarm" ? 12 : 5), execute: work)
         }
         if notify && P.bool("liveNotifications", false) && !Activities.shared.privacy {
-            let content = UNMutableNotificationContent(); content.title = "Veylit"; content.body = title
+            let content = UNMutableNotificationContent(); content.title = "Veylit Niyi"; content.body = title
             center?.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
         }
     }
@@ -251,7 +256,7 @@ final class LiveCenter: NSObject, UNUserNotificationCenterDelegate {
                 let live = LiveCenter.shared
                 live.bannerBusy = false
                 guard P.bool("mirrorBanners", false), !Activities.shared.privacy, !LockCards.isLocked else { return }
-                for b in live.bannerMemory.fresh(found) where b.app != "Veylit" {
+                for b in live.bannerMemory.fresh(found) where b.app != "Veylit Niyi" {
                     if !b.app.isEmpty, !live.bannerApps.contains(b.app) {
                         live.bannerApps = (live.bannerApps + [b.app]).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
                         P.set(live.bannerApps, "bannerApps")

@@ -8,15 +8,16 @@ import SwiftUI
 enum Help {
     /// Change this name when a release adds something people should know about,
     /// and mark its rows with `new: true`. nil when there's nothing to announce.
-    nonisolated static let news: (id: String, text: String)? = ("notes-undo-previews", "New: floating notes, undo and clipboard previews")
+    nonisolated static let news: (id: String, text: String)? = ("ai-mode", "New: ask Claude, ChatGPT or Grok from the notch")
 
     struct Shortcut: Identifiable { let id: UInt32, keys: String, name: String, new: Bool }
     /// `id` is the global shortcut's own number, so a click does exactly what the keys do.
     static let shortcuts = [
         Shortcut(id: 1, keys: "⌃⌥Space", name: "Open or close", new: false),
-        Shortcut(id: 4, keys: "⌃⌥V", name: "Clipboard", new: true),
-        Shortcut(id: 2, keys: "⌃⌥N", name: "Floating note", new: true),
-        Shortcut(id: 5, keys: "⌃⌥Z", name: "Undo close or move", new: true),
+        Shortcut(id: 6, keys: "⌃⌥A", name: "Ask AI", new: true),
+        Shortcut(id: 4, keys: "⌃⌥V", name: "Clipboard", new: false),
+        Shortcut(id: 2, keys: "⌃⌥N", name: "Floating note", new: false),
+        Shortcut(id: 5, keys: "⌃⌥Z", name: "Undo close or move", new: false),
         Shortcut(id: 3, keys: "⌃⌥P", name: "Privacy mode", new: false),
     ]
 
@@ -56,7 +57,7 @@ enum Help {
     static func closed() { showingNews = false }
 
     private static let row: CGFloat = 25
-    static var height: CGFloat { 20 + row * 5 + (showingNews ? 26 : 0) }
+    static var height: CGFloat { 20 + row * CGFloat(shortcuts.count) + (showingNews ? 26 : 0) }
 
     struct Card: View {
         var body: some View {

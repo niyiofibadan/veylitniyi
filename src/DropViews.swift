@@ -447,13 +447,14 @@ struct DragTargets: View {
         let zone = IslandModel.shared.dragZone
         HStack(spacing: 10) {
             target(.shelf, symbol: "tray.and.arrow.down.fill", title: "Shelf", detail: "Keep it handy", active: zone == .shelf)
-            target(.drop, symbol: "paperplane.fill", title: "Drop", detail: "Send to a PC or phone", active: zone == .drop)
+            if P.aiTab { target(.ask, symbol: "sparkles", title: "Ask AI", detail: "Add to a prompt", active: zone == .ask) }
+            if P.drop { target(.drop, symbol: "paperplane.fill", title: "Drop", detail: "Send to a device", active: zone == .drop) }
         }
         .animation(Motion.pick(Motion.snappy), value: zone)
     }
 
     private func target(_ z: DragZone, symbol: String, title: String, detail: String, active: Bool) -> some View {
-        let tint = z == .drop ? Ink.drop : Color.white
+        let tint = z == .drop ? Ink.drop : z == .ask ? Ink.ai : Color.white
         return VStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: 21, weight: .semibold)).foregroundStyle(active ? tint : Ink.secondary)
                 .symbolEffect(.bounce, value: active)
@@ -461,14 +462,14 @@ struct DragTargets: View {
             Text(detail).font(.system(size: 11)).foregroundStyle(Ink.tertiary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(active ? tint.opacity(z == .drop ? 0.14 : 0.08) : Color.white.opacity(0.025)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(active ? tint.opacity(z == .shelf ? 0.08 : 0.14) : Color.white.opacity(0.025)))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(active ? tint.opacity(0.7) : Color.white.opacity(0.14), style: StrokeStyle(lineWidth: active ? 1.5 : 1, dash: active ? [] : [5, 4])))
         .scaleEffect(active ? 1 : 0.97)
     }
 }
 
-/// Routes a drop on the island to the Shelf or to Drop by which half the
+/// Routes a drop on the island to the Shelf, a prompt or Drop by which part the
 /// pointer is over.
 struct IslandDropDelegate: DropDelegate {
     var width: CGFloat
@@ -478,9 +479,9 @@ struct IslandDropDelegate: DropDelegate {
     func dropEntered(info: DropInfo) {
         let model = IslandModel.shared
         model.dropTargeted = true
-        if P.drop {
+        if DragZone.offered.count > 1 {
             model.dragZone = zone(info)
-            DropModel.shared.beginDiscovery()
+            if P.drop { DropModel.shared.beginDiscovery() }
             IslandController.shared?.expand(pinned: false)
         } else {
             IslandController.shared?.open(.shelf, pinned: false)
@@ -500,11 +501,20 @@ struct IslandDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         let model = IslandModel.shared
-        let toDrop = P.drop && model.dragZone == .drop
+        let to = DragZone.offered.count > 1 ? zone(info) : .shelf
         model.dropTargeted = false
         if P.drop { DropModel.shared.endDiscovery() }
         let providers = info.itemProviders(for: DroppedFiles.types), drag = NSPasteboard(name: .drag)
-        if !toDrop {
+        if to == .ask {
+            DroppedFiles.read(providers, pasteboard: drag, for: .ask) { urls, lost in
+                AgentHub.shared.attach(urls)
+                AgentHub.shared.problem = lost > 0 ? "Something you dropped couldn't be read. Try dragging the saved file." : nil
+            }
+            IslandController.shared?.open(.ai, pinned: true)
+            haptic(.levelChange)
+            return !providers.isEmpty
+        }
+        if to == .shelf {
             let ok = Activities.shared.accept(providers, pasteboard: drag)
             IslandController.shared?.open(.shelf, pinned: false)
             return ok
@@ -518,7 +528,7 @@ struct IslandDropDelegate: DropDelegate {
         return !providers.isEmpty
     }
 
-    private func zone(_ info: DropInfo) -> DragZone { info.location.x < width / 2 ? .shelf : .drop }
+    private func zone(_ info: DropInfo) -> DragZone { DragZone.at(info.location.x, across: width) }
 }
 
 // MARK: - Compact and peek

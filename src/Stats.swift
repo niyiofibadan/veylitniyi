@@ -20,7 +20,7 @@ final class Stats {
     static let shared = Stats()
 
     /// TelemetryDeck app ID for the Mac app. Empty means nothing is ever sent.
-    nonisolated static let appID = "CAD4ECDC-A759-4BEB-BD7E-6C8570401EF0"
+    nonisolated static let appID = ""      // this version counts nothing
     nonisolated static let endpoint = URL(string: "https://nom.telemetrydeck.com/v2/namespace/com.codesavan/")!
 
     static var enabled: Bool { !appID.isEmpty && P.bool("shareAnonymousStats", true) }
@@ -32,6 +32,7 @@ final class Stats {
     private var sending = false
 
     func start() {
+        guard Stats.enabled else { return }
         let t = Timer(timeInterval: 3600, repeats: true) { _ in MainActor.assumeIsolated { Stats.shared.tick() } }
         t.tolerance = 300
         RunLoop.main.add(t, forMode: .common)

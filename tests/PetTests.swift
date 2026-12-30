@@ -94,6 +94,38 @@ let still = PetActor(.cat); still.world = notch; still.hold()
 check(!still.advance(1000) && still.pose.sit == 1, "with Reduce Motion it just sits")
 check(Set(PetKind.allCases.map(\.detail)).count == 6, "six pets, each with its own habits")
 
+print("Agents")
+for kind in PetKind.allCases {
+    for world in [notch, .init(width: 264, gap: nil)] {
+        let place = world.gap == nil ? "without a notch" : "with a notch"
+        func run(_ a: PetActor, _ s: Double, _ each: () -> Void = {}) { var t = 0.0; while t < s { let w = a.pause > 0.05 ? a.pause : frame; a.advance(w); t += w; each() } }
+        let left = world.gap == nil ? 17.0 : 23.5
+        var home = true, looked = true, open = false, jump = 0.0
+        for seed in 1...10 {
+            let a = PetActor(kind, dice: Dice(s: UInt64(seed) * 31)); a.world = world; a.settle(); a.greet()
+            run(a, Double(seed) * 1.7)                      // caught at any moment, crossing included
+            a.feel(.waiting)
+            var x = a.x; run(a, 30) { jump = max(jump, abs(a.x - x)); x = a.x }
+            if abs(a.x - left) > 5 { home = false }
+            var up = 0.0; run(a, 12) { up = max(up, a.pose.look); if a.floorDown { open = true } }
+            if up < 0.3 { looked = false }
+        }
+        check(home && !open && jump < 5, "\(kind.title), \(place): comes to the left and waits there when an agent needs you")
+        check(looked, "\(kind.title), \(place): and keeps looking up at you")
+        func strolls(_ m: PetActor.Mood) -> Int {
+            let a = PetActor(kind, dice: Dice(s: 77)); a.world = world; a.settle(); a.feel(m)
+            var n = 0, side = a.x < world.width / 2; run(a, 1800) { let s = a.x < world.width / 2; if s != side { n += 1; side = s } }; return n
+        }
+        let calm = strolls(.calm), busy = strolls(.working)
+        check(busy > calm * 5 / 4, "\(kind.title), \(place): paces while agents work (\(busy) trips, not \(calm))")
+    }
+    let a = PetActor(kind, dice: Dice(s: 4)); a.world = notch; a.settle(); a.advance(frame)
+    a.celebrate(); var moved = 0.0; for _ in 0..<150 { a.advance(frame); moved = max(moved, abs(a.pose.squash) + abs(a.pose.wag)) }
+    check(moved > 0.3, "\(kind.title) dances when an agent finishes")
+    let still = PetActor(kind); still.world = notch; still.hold(); still.feel(.waiting); still.celebrate()
+    check(!still.advance(10), "\(kind.title) keeps still with Reduce Motion")
+}
+
 print("Drawing")
 let c = CGContext(data: nil, width: 92, height: 72, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 c.scaleBy(x: 2, y: 2); c.translateBy(x: -PetArt.box.minX, y: -PetArt.box.minY)

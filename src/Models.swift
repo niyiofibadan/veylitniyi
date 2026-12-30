@@ -65,12 +65,13 @@ enum IslandStyle: String, CaseIterable, Identifiable {
 }
 
 enum IslandTab: String, CaseIterable, Identifiable {
-    case media, today, focus, spaces, shelf, clips, drop, recent, devices, help
+    case ai, media, today, focus, spaces, shelf, clips, drop, recent, devices, help
     var id: String { rawValue }
     /// Tabs shown in the tab bar. Devices opens from the battery button, help from the ?.
     static var bar: [IslandTab] {
         allCases.filter {
             switch $0 {
+            case .ai: return P.aiTab
             case .spaces: return P.spaces
             case .clips: return P.clipsTab
             case .drop: return P.drop
@@ -82,6 +83,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
     }
     var title: String {
         switch self {
+        case .ai: return "AI"
         case .media: return "Now Playing"
         case .today: return "Today"
         case .focus: return "Focus"
@@ -96,6 +98,7 @@ enum IslandTab: String, CaseIterable, Identifiable {
     }
     var symbol: String {
         switch self {
+        case .ai: return "sparkles"
         case .media: return "play.fill"
         case .today: return "calendar"
         case .focus: return "timer"
@@ -113,8 +116,16 @@ enum IslandTab: String, CaseIterable, Identifiable {
 enum IslandMode: Equatable { case compact, peek, expanded }
 enum HUDKind: Equatable { case volume, brightness, battery }
 enum PeekKind: Equatable { case track, shelf, device, privacy, activity, drop }
-enum CompactKind: Equatable { case idle, privacy, alarm, hud, drop, activity, timer, media, meeting, task, shelf }
-enum DragZone: Equatable { case shelf, drop }
+enum CompactKind: Equatable { case idle, privacy, alarm, hud, drop, agent, activity, timer, media, meeting, task, shelf }
+enum DragZone: Equatable {
+    case shelf, ask, drop
+    /// Where a dragged file can go, left to right. Only the Shelf means there's nothing to choose.
+    static var offered: [DragZone] { [.shelf] + (P.aiTab ? [.ask] : []) + (P.drop ? [.drop] : []) }
+    static func at(_ x: CGFloat, across width: CGFloat) -> DragZone {
+        let all = offered
+        return all[max(0, min(all.count - 1, Int(x / max(1, width) * CGFloat(all.count))))]
+    }
+}
 
 struct IslandGeometry: Equatable {
     var hasNotch = false
@@ -166,8 +177,8 @@ final class IslandModel {
     var restingPadding: CGFloat { 4 + 6 * restingScale }
     /// Space either side of what's in the open island.
     var cardInset: CGFloat { compact ? 14 : 20 }
-    /// The Desktops and Clipboard tabs each make the tab bar one icon longer.
-    private var expandedWidth: CGFloat { (compact ? 432 : 500) + (P.spaces ? 28 : 0) + (P.clipsTab ? 28 : 0) }
+    /// The AI, Desktops and Clipboard tabs each make the tab bar one icon longer.
+    private var expandedWidth: CGFloat { (compact ? 432 : 500) + (P.spaces ? 28 : 0) + (P.clipsTab ? 28 : 0) + (P.aiTab ? 28 : 0) }
     var hud: HUDKind?
     var hudValue: Double = 0
     var hudCharging = false
@@ -202,12 +213,15 @@ final class IslandModel {
         if LiveCenter.shared.alarmRinging { return .alarm }
         if hud != nil { return .hud }
         if DropModel.shared.activeTransfer != nil || DropModel.shared.link != nil { return .drop }
+        if AgentHub.shared.needing > 0 { return .agent }
         if LiveCenter.shared.activities.first != nil { return .activity }
         if a.hasTimer { return .timer }
         if showsTrackInIsland && MediaModel.shared.active && MediaModel.shared.playing { return .media }
         if P.idleMeeting && CalendarModel.shared.minutesAway != nil { return .meeting }
         if a.taskPinned && !a.task.isEmpty { return .task }
         if !a.files.isEmpty { return .shelf }
+        // A pet shows this by itself.
+        if AgentHub.shared.working > 0, !(PetStage.shared.kind != nil && P.petAgents) { return .agent }
         return .idle
     }
 
@@ -217,7 +231,7 @@ final class IslandModel {
         case .privacy: return geometry.hasNotch ? 30 : 0
         case .media, .shelf: return 36
         case .meeting: return 52
-        case .alarm: return 42
+        case .alarm, .agent: return 42
         case .hud: return 60
         case .timer, .drop: return 58
         case .activity: return 64
@@ -226,9 +240,10 @@ final class IslandModel {
     }
 
     var expandedContentHeight: CGFloat {
-        if dropTargeted && P.drop { return 104 }
-        if Activities.shared.privacy && [.today, .recent, .spaces, .clips].contains(tab) { return 92 }
+        if dropTargeted && DragZone.offered.count > 1 { return 104 }
+        if Activities.shared.privacy && [.ai, .today, .recent, .spaces, .clips].contains(tab) { return 92 }
         switch tab {
+        case .ai: return AICard.height
         case .media: return MediaModel.shared.active ? (compact ? 116 : 138) + (SecondPlayer.shared.shown == nil ? 0 : (compact ? 43 : 48)) : 72
         case .today: return TodayLayout.height
         case .focus: return Activities.shared.hasTimer ? 104 : 88
@@ -287,6 +302,7 @@ final class IslandModel {
 
     /// The tab that best matches what's happening right now.
     var relevantTab: IslandTab {
+        if AgentHub.shared.needing > 0, P.aiTab, !LiveCenter.shared.alarmRinging { return .ai }
         if LiveCenter.shared.alarmRinging || !LiveCenter.shared.activities.isEmpty { return .today }
         if let start = CalendarModel.shared.start, start.timeIntervalSinceNow < 600, (CalendarModel.shared.end ?? start) > Date() { return .today }
         if Activities.shared.hasTimer && !MediaModel.shared.playing { return .focus }

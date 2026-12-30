@@ -3,7 +3,7 @@ name: Tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
   workflow_dispatch:
 
 permissions:
@@ -23,3 +23,19 @@ jobs:
         run: swiftc --version && xcrun --show-sdk-version && openssl version
       - name: Run the test suites
         run: ./scripts/test.sh
+
+  # The app itself, to download from the run's page.
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build
+        run: ./scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VeylitNiyi
+          path: VeylitNiyi.dmg
+          if-no-files-found: error

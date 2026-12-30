@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 BUILD="$ROOT/build"
-APP="$BUILD/Veylit.app"
+APP="$BUILD/Veylit Niyi.app"
 
 echo "==> Cleaning"
 rm -rf "$BUILD"
@@ -65,7 +65,7 @@ if xcrun --find appintentsmetadataprocessor >/dev/null 2>&1; then
     --binary-file "$APP/Contents/MacOS/Veylit" --output "$APP/Contents/Resources" \
     --source-files "$ROOT"/src/*.swift
 else
-  echo "Native App Intents discovery requires full Xcode. veylit:// Shortcuts actions remain available."
+  echo "Native App Intents discovery requires full Xcode. veylitniyi:// Shortcuts actions remain available."
 fi
 
 echo "==> Code signing"
@@ -90,24 +90,24 @@ DIST="$ROOT/dist"
 STAGE="$DIST/stage"
 rm -rf "$DIST"
 mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/Veylit.app"
+cp -R "$APP" "$STAGE/Veylit Niyi.app"
 ln -sfn /Applications "$STAGE/Applications"
 cp "$ROOT/docs/GETTING-STARTED.md" "$STAGE/Getting Started.md"
-hdiutil create -ov -volname "Veylit" \
+hdiutil create -ov -volname "Veylit Niyi" \
   -srcfolder "$STAGE" \
   -format UDZO \
-  "$ROOT/Veylit.dmg"
+  "$ROOT/VeylitNiyi.dmg"
 rm -rf "$STAGE"
 
 if [[ -n "${VEYLIT_NOTARY_PROFILE:-}" ]]; then
-  xcrun notarytool submit "$ROOT/Veylit.dmg" --keychain-profile "$VEYLIT_NOTARY_PROFILE" --wait
-  xcrun stapler staple "$ROOT/Veylit.dmg"
+  xcrun notarytool submit "$ROOT/VeylitNiyi.dmg" --keychain-profile "$VEYLIT_NOTARY_PROFILE" --wait
+  xcrun stapler staple "$ROOT/VeylitNiyi.dmg"
 fi
 
 if [[ -f "$HOME/.veylit/update-signing-key" ]]; then
   echo "==> Signing update (Ed25519)"
-  swift "$ROOT/scripts/sign_update.swift" sign "$ROOT/Veylit.dmg" > "$ROOT/Veylit.dmg.sig"
+  swift "$ROOT/scripts/sign_update.swift" sign "$ROOT/VeylitNiyi.dmg" > "$ROOT/VeylitNiyi.dmg.sig"
 fi
 
 echo "==> Done"
-ls -lh "$ROOT/Veylit.dmg"
+ls -lh "$ROOT/VeylitNiyi.dmg"

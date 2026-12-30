@@ -1,5 +1,19 @@
 # Changelog
 
+## Veylit Niyi 1.0.0
+
+Based on Veylit 2.6.0, with everything in it, plus:
+
+- **AI tab** (⌃⌥A): write a prompt in the notch, add copies, Shelf items or files, and open it in Claude,
+  Claude Code, ChatGPT or Grok. You read it over and send it there.
+- **Ask AI** when you drag a file to the notch, beside Shelf and Drop.
+- **Claude Code in the notch**: see which sessions are working, finished or need you, and allow or deny a
+  request after reading all of it. Off until you turn it on in Settings › AI & Agents.
+- **Pets react to agents**: they pace while agents work, sit up when one needs you, and dance when one finishes.
+- "Finished" waits until your meeting or focus session is over. "Needs you" always comes through.
+- Its own name, settings and files, so it doesn't touch the original Veylit's. Links start with `veylitniyi://`.
+- Automatic updates and the anonymous count are off: both belong to the original.
+
 ## 2.6.0
 
 **New**

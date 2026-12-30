@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if env["VEYLIT_SKIP_MONITOR"] == nil { SystemMonitor.shared.start(); SystemMonitor.shared.refreshAudio() }
         if env["VEYLIT_SKIP_CAL"] == nil { CalendarEngine.shared.start() }
         LiveCenter.shared.start()
+        if env["VEYLIT_SKIP_AGENTS"] == nil { AgentHub.shared.start() }
         Activities.shared.restoreShelf()
         if env["VEYLIT_SKIP_BT"] == nil { BluetoothEngine.shared.start() }
         ClipboardModel.shared.start()
@@ -53,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 Activities.shared.tick()
                 LiveCenter.shared.tick()
+                AgentHub.shared.tick()
             }
         }
         t.tolerance = 0.2
@@ -80,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { openSettings(); return true }
     func applicationWillTerminate(_ notification: Notification) {
         Updater.shared.installOnQuitIfReady()
-        MediaEngine.shared.stop(); Activities.shared.awake = false
+        AgentHub.shared.stop(); MediaEngine.shared.stop(); Activities.shared.awake = false
     }
 
     private func setupStatusItem() {
@@ -100,19 +102,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         func add(_ title: String, _ action: Selector, _ key: String = "") { let m = menu.addItem(withTitle: title, action: action, keyEquivalent: key); m.target = self }
         add("Show Island", #selector(showIsland))
+        add("Ask AI", #selector(askAI))
         add("Clipboard History", #selector(showClipboard))
         add("Undo Last Close or Move", #selector(undoLast))
         add("Open a Note", #selector(quickNote))
         add("Start Focus (25 min)", #selector(startFocus))
         add("Privacy Mode", #selector(togglePrivacy))
-        for (i, shortcut) in ["⌃⌥Space", "⌃⌥V", "⌃⌥Z", "⌃⌥N", "", "⌃⌥P"].enumerated() where !shortcut.isEmpty {
+        for (i, shortcut) in ["⌃⌥Space", "⌃⌥A", "⌃⌥V", "⌃⌥Z", "⌃⌥N", "", "⌃⌥P"].enumerated() where !shortcut.isEmpty {
             // Show the global shortcuts as hints beside each item.
             let attributed = NSMutableAttributedString(string: menu.items[i].title + "  ")
             attributed.append(NSAttributedString(string: shortcut, attributes: [.foregroundColor: NSColor.tertiaryLabelColor]))
             menu.items[i].attributedTitle = attributed
         }
         menu.addItem(.separator())
-        add("Check for Updates…", #selector(checkForUpdates))
+        if Updater.enabled { add("Check for Updates…", #selector(checkForUpdates)) }
         add("Take the Tour", #selector(showTour))
         add("Settings…", #selector(openSettingsAction), ",")
         menu.addItem(.separator())
@@ -160,13 +163,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.scheme == "veylit" {
+        for url in urls where url.scheme == "veylitniyi" {
             switch url.host {
             case "timer": Activities.shared.start(); island?.open(.focus)
             case "alarm": island?.open(.today)
             case "notify": LiveCenter.shared.receive(url)
             case "activity": LiveCenter.shared.receiveActivity(url)
             case "clipboard": ClipboardController.shared.show()
+            case "ai": if P.aiTab { island?.open(.ai) }
             case "shelf": island?.open(.shelf)
             case "note": NoteWindow.shared.show()
             case "recent": island?.open(.recent)
@@ -185,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showIsland() { if IslandModel.shared.mode != .expanded { island?.toggle() } }
+    @objc func askAI() { if P.aiTab { island?.open(.ai) } }
     @objc func undoLast() { RecentsModel.shared.undoLast() }
     @objc func showTour() { Tour.show() }
     @objc func quickNote() { NoteWindow.shared.toggle() }
@@ -206,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// MARK: - Global shortcuts (⌃⌥Space, ⌃⌥N, ⌃⌥P, ⌃⌥V, ⌃⌥Z)
+// MARK: - Global shortcuts (⌃⌥Space, ⌃⌥A, ⌃⌥N, ⌃⌥P, ⌃⌥V, ⌃⌥Z)
 
 final class HotKeys {
     private var handler: EventHandlerRef?
@@ -220,6 +225,7 @@ final class HotKeys {
             case 3: PrivacyGuard.shared.manualToggle(); withAnimation(Motion.smooth) { Activities.shared.privacy.toggle() }
             case 4: ClipboardController.shared.toggle()
             case 5: RecentsModel.shared.undoLast()
+            case 6: AppDelegate.shared?.askAI()
             default: break
             }
         }
@@ -236,7 +242,7 @@ final class HotKeys {
             HotKeys.perform(id.id)
             return noErr
         }, 1, &spec, nil, &handler)
-        for (id, key) in [(UInt32(1), UInt32(kVK_Space)), (2, UInt32(kVK_ANSI_N)), (3, UInt32(kVK_ANSI_P)), (4, UInt32(kVK_ANSI_V)), (5, UInt32(kVK_ANSI_Z))] {
+        for (id, key) in [(UInt32(1), UInt32(kVK_Space)), (2, UInt32(kVK_ANSI_N)), (3, UInt32(kVK_ANSI_P)), (4, UInt32(kVK_ANSI_V)), (5, UInt32(kVK_ANSI_Z)), (6, UInt32(kVK_ANSI_A))] {
             var ref: EventHotKeyRef?
             if RegisterEventHotKey(key, Self.modifiers, EventHotKeyID(signature: 0x56594C54, id: id), GetApplicationEventTarget(), 0, &ref) == noErr, let ref { keys.append(ref) }
         }

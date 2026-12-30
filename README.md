@@ -1,3 +1,20 @@
+# Veylit Niyi
+
+A personal version of [Veylit](https://github.com/code-savan/veylit), the Dynamic Island for Mac, with an **AI mode**:
+prompts for Claude, ChatGPT and Grok from the notch, and a place to see when Claude Code needs you.
+What's different is in the [changelog](CHANGELOG.md).
+
+**Install:** open the latest run under [Actions](https://github.com/niyiofibadan/veylitniyi/actions), download **VeylitNiyi**, and drag the
+app to Applications. The first time, macOS asks you to allow it in System Settings › Privacy & Security.
+Quit the original Veylit first: they use the same shortcuts and the same notch.
+
+**AI mode, in the source:** `src/AgentCore.swift` (rules), `src/AgentSocket.swift` (where hooks report),
+`src/Agents.swift` (the app's side), `src/AICard.swift` (the tab and its settings).
+
+Everything below is the original README. Its downloads, Homebrew and update notes are for the original app.
+
+---
+
 <p align="center">
   <img src="assets/AppIcon.png" width="128" alt="Veylit icon">
 </p>

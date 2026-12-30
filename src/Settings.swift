@@ -6,12 +6,13 @@ import SwiftUI
 import ServiceManagement
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, island, media, today, devices, drop, clipboard, notes, privacy, lockScreen, about
+    case general, island, agents, media, today, devices, drop, clipboard, notes, privacy, lockScreen, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: return "General"
         case .island: return "Island"
+        case .agents: return "AI & Agents"
         case .media: return "Now Playing"
         case .today: return "Today & Alerts"
         case .devices: return "Devices"
@@ -27,6 +28,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "gearshape.fill"
         case .island: return "capsule.fill"
+        case .agents: return "sparkles"
         case .media: return "play.fill"
         case .today: return "calendar"
         case .devices: return "headphones"
@@ -42,6 +44,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return .gray
         case .island: return Color(white: 0.15)
+        case .agents: return Color(red: 0.55, green: 0.4, blue: 0.95)
         case .media: return .pink
         case .today: return .red
         case .devices: return .blue
@@ -62,7 +65,7 @@ struct SettingsRoot: View {
         NavigationSplitView {
             List(selection: $pane) {
                 Section { ForEach([SettingsPane.general, .island]) { row($0) } }
-                Section { ForEach([SettingsPane.media, .today, .devices, .drop, .clipboard, .notes]) { row($0) } }
+                Section { ForEach([SettingsPane.agents, .media, .today, .devices, .drop, .clipboard, .notes]) { row($0) } }
                 Section { ForEach([SettingsPane.privacy, .lockScreen, .about]) { row($0) } }
             }
             .listStyle(.sidebar)
@@ -72,6 +75,7 @@ struct SettingsRoot: View {
                 switch pane ?? .general {
                 case .general: GeneralPane()
                 case .island: IslandPane()
+                case .agents: AgentsPane()
                 case .media: MediaPane()
                 case .today: TodayPane()
                 case .devices: DevicesPane()
@@ -150,7 +154,7 @@ private struct GeneralPane: View {
                 HStack(spacing: 14) {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Veylit").font(.system(size: 20, weight: .bold))
+                        Text("Veylit Niyi").font(.system(size: 20, weight: .bold))
                         Text("The island for your Mac. Music, focus, files and what's next, right where you look.").font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
@@ -174,6 +178,7 @@ private struct GeneralPane: View {
             }
             Section("Keyboard") {
                 LabeledContent("Open or close the island") { Text("⌃⌥Space").monospaced() }
+                LabeledContent("Ask AI") { Text("⌃⌥A").monospaced() }
                 LabeledContent("Clipboard history") { Text("⌃⌥V").monospaced() }
                 LabeledContent("Undo the last thing you closed or moved") { Text("⌃⌥Z").monospaced() }
                 LabeledContent("Floating note") { Text("⌃⌥N").monospaced() }
@@ -443,7 +448,7 @@ private struct TodayPane: View {
                 }
                 Toggle("Allow Shortcuts to post alerts and activities", isOn: $local)
                 if local {
-                    Text("veylit://notify?title=…&body=…   ·   veylit://activity?id=…&title=…&detail=…&progress=0.5").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text("veylitniyi://notify?title=…&body=…   ·   veylitniyi://activity?id=…&title=…&detail=…&progress=0.5").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 HStack {
                     Button("Show a sample alert") { live.post(title: "Your export is ready", detail: "A sample alert from Veylit", kind: "preview", notify: false) }
@@ -628,28 +633,28 @@ private struct LockPane: View {
 private struct AboutPane: View {
     @AppStorage("updateAutoCheck") private var autoCheck = true
     @AppStorage("updateAutoDownload") private var autoDownload = true
-    @AppStorage("shareAnonymousStats") private var shareStats = true
     var body: some View {
         let u = Updater.shared
         VStack(spacing: 10) {
             Spacer()
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
-            Text("Veylit").font(.system(size: 28, weight: .bold))
+            Text("Veylit Niyi").font(.system(size: 28, weight: .bold))
             Text("Version \(Updater.currentVersion)").foregroundStyle(.secondary)
             Text("A Dynamic Island for your Mac. Local, private and open source.")
                 .font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 4)
-            UpdateBox().padding(.top, 10)
-            HStack(spacing: 16) {
-                Toggle("Check for updates automatically", isOn: $autoCheck)
-                Toggle("Download and install them", isOn: $autoDownload).disabled(!autoCheck)
+            if Updater.enabled {
+                UpdateBox().padding(.top, 10)
+                HStack(spacing: 16) {
+                    Toggle("Check for updates automatically", isOn: $autoCheck)
+                    Toggle("Download and install them", isOn: $autoDownload).disabled(!autoCheck)
+                }
+                .toggleStyle(.checkbox).font(.system(size: 12)).padding(.top, 2)
             }
-            .toggleStyle(.checkbox).font(.system(size: 12)).padding(.top, 2)
-            Toggle("Count this Mac anonymously", isOn: $shareStats)
-                .toggleStyle(.checkbox).font(.system(size: 12))
-                .help("Once a day Veylit sends a random ID, its version, the macOS version and the chip type, so we know how many Macs use it. Nothing about you or what you do.")
             HStack(spacing: 10) {
-                Link("Source on GitHub", destination: URL(string: "https://github.com/code-savan/veylit")!)
+                Link("Source on GitHub", destination: URL(string: "https://github.com/niyiofibadan/veylitniyi")!)
+                Text("·").foregroundStyle(.tertiary)
+                Link("Based on Veylit", destination: URL(string: "https://github.com/code-savan/veylit")!)
                 Text("·").foregroundStyle(.tertiary)
                 Link("Support Veylit", destination: URL(string: "https://www.tryveylit.com/support")!)
                 Text("·").foregroundStyle(.tertiary)
@@ -659,7 +664,7 @@ private struct AboutPane: View {
             }
             .font(.system(size: 11)).padding(.top, 8)
             Spacer()
-            Text("MIT licensed. No accounts, no ads, nothing about you leaves this Mac. Update checks ask GitHub once a day; the anonymous count sends a random ID and version numbers.")
+            Text("MIT licensed. No accounts, no ads, nothing about you leaves this Mac.")
                 .multilineTextAlignment(.center).frame(maxWidth: 520)
                 .font(.system(size: 11)).foregroundStyle(.tertiary).padding(.bottom, 16)
             let _ = u.state

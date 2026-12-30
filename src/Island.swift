@@ -75,7 +75,7 @@ final class IslandController {
     private let host: IslandHostingView<IslandRoot>
     private let model = IslandModel.shared
     private var screen: NSScreen
-    private let canvas = CGSize(width: 760, height: 380)
+    private let canvas = CGSize(width: 760, height: 460)
     private var centerX: CGFloat = 0
     private var monitors: [Any] = []
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -237,7 +237,7 @@ final class IslandController {
             intent = HoverIntent()
         } else {
             stopPolling()
-            if model.mode == .expanded && !model.pinned && !model.dropTargeted {
+            if model.mode == .expanded && !model.pinned && !model.dropTargeted && !AgentHub.shared.holdsOpen {
                 let work = DispatchWorkItem { [weak self] in self?.collapse() }
                 collapseWork?.cancel(); collapseWork = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: work)
@@ -276,8 +276,8 @@ final class IslandController {
         if model.mode != .expanded {
             // Open on whatever matters right now, unless the person just picked a tab.
             if !model.userChoseTab {
-                var tab = model.peek == .device ? IslandTab.devices : (model.peek == .activity ? .today : model.relevantTab)
-                if model.peek == nil, tab != .today, Help.announce() { tab = .help }
+                var tab = LiveCenter.shared.visible?.kind.hasPrefix("agent") == true && P.aiTab ? IslandTab.ai : model.peek == .device ? .devices : (model.peek == .activity ? .today : model.relevantTab)
+                if model.peek == nil, tab != .today, tab != .ai, Help.announce() { tab = .help }
                 if model.tab != tab { model.tab = tab }
             }
             model.clearPeek()
@@ -295,7 +295,7 @@ final class IslandController {
         model.tab = tab
         model.userChoseTab = true
         expand(pinned: pinned)
-        if pinned && (tab == .focus || tab == .today) { panel.makeKey() }
+        if pinned && (tab == .ai || tab == .focus || tab == .today) { panel.makeKey() }
     }
 
     /// When the note or clipboard window closes, AppKit hands the keyboard to the notch, which has
@@ -327,7 +327,7 @@ final class IslandController {
 
     private func scroll(_ event: NSEvent) {
         guard P.gestures, event.momentumPhase.isEmpty else { return }
-        if model.mode == .expanded && (model.tab == .recent || model.tab == .clips || model.tab == .shelf || model.tab == .today || model.tab == .devices) { return }
+        if model.mode == .expanded && (model.tab == .ai || model.tab == .recent || model.tab == .clips || model.tab == .shelf || model.tab == .today || model.tab == .devices) { return }
         if event.phase == .began || event.phase == .mayBegin { scrollX = 0; scrollY = 0; scrollConsumed = false }
         if event.phase == .ended || event.phase == .cancelled {
             withAnimation(Motion.pick(Motion.smooth)) { model.nudge = 0 }
